@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chrono Quest</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 900px;
+            height: 600px;
+            background: #000;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        #startScreen, #winScreen, #loseScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-align: center;
+            padding: 40px;
+            z-index: 10;
+        }
+
+        #winScreen {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        #loseScreen {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        }
+
+        h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .story {
+            font-size: 18px;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            max-width: 600px;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .controls h3 {
+            margin-bottom: 10px;
+            color: #ffd700;
+        }
+
+        .controls p {
+            margin: 5px 0;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            z-index: 5;
+        }
+
+        .health-bar {
+            display: inline-block;
+            width: 100px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            border: 2px solid white;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff6b6b, #ee5a24);
+            transition: width 0.3s;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="900" height="600"></canvas>
+        
+        <div id="hud">
+            <div>Level: <span id="levelDisplay">1</span></div>
+            <div>Crystals: <span id="crystalDisplay">0</span>/3</div>
+            <div>Health: <span class="health-bar"><div class="health-fill" id="healthBar" style="width: 100%"></div></span></div>
+        </div>
+
+        <div id="startScreen">
+            <h1>Chrono Quest</h1>
+            <div class="story">
+                In the world of Eldoria, time has fractured, causing monsters to invade every era. 
+                You are Liora, a brave adventurer, tasked with restoring the timeline. 
+                Battle through perilous levels, avoid cunning enemies, and reclaim the stolen Time Crystals. 
+                Only by reaching the final chamber can you save Eldoria and restore peace!
+            </div>
+            <div class="controls">
+                <h3>Controls</h3>
+                <p>← → Arrow Keys: Move left/right</p>
+                <p>Space: Jump</p>
+                <p>Collect 3 Time Crystals to complete each level</p>
+                <p>Avoid enemies and obstacles!</p>
+            </div>
+            <button onclick="startGame()">Start Adventure</button>
+        </div>
+
+        <div id="winScreen" class="hidden">
+            <h1>Victory!</h1>
+            <div class="story">
+                Congratulations, Liora! You have successfully restored the timeline of Eldoria. 
+                The Time Crystals are back in their rightful place, and peace has returned to the land. 
+                You are truly the hero of Eldoria!
+            </div>
+            <button onclick="restartGame()">Play Again</button>
+        </div>
+
+        <div id="loseScreen" class="hidden">
+            <h1>Game Over</h1>
+            <div class="story">
+                Your journey has ended, but the fate of Eldoria still hangs in the balance. 
+                The timeline remains fractured, and the monsters continue to roam. 
+                Will you try again to restore peace to the land?
+            </div>
+            <button onclick="restartGame()">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game state
+        let gameState = 'menu';
+        let currentLevel = 1;
+        let crystals = 0;
+        let maxHealth = 3;
+        let health = maxHealth;
+        let camera = { x: 0, y: 0 };
+
+        // Player object
+        const player = {
+            x: 100,
+            y: 400,
+            width: 30,
+            height: 40,
+            vx: 0,
+            vy: 0,
+            speed: 5,
+            jumpPower: 12,
+            grounded: false,
+            facing: 1,
+            invulnerable: false,
+            invulnerableTime: 0
+        };
+
+        // Input handling
+        const keys = {};
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if (e.key === ' ') e.preventDefault();
+        });
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // Level designs
+        const levels = [
+            {
+                // Level 1 - Introduction
+                platforms: [
+                    { x: 0, y: 500, width: 300, height: 100 },
+                    { x: 350, y: 450, width: 150, height: 150 },
+                    { x: 550, y: 400, width: 100, height: 200 },
+                    { x: 700, y: 350, width: 200, height: 250 },
+                    { x: 950, y: 500, width: 200, height: 100 },
+                    { x: 1200, y: 450, width: 150, height: 150 },
+                    { x: 1400, y: 500, width: 300, height: 100 }
+                ],
+                crystals: [
+                    { x: 400, y: 400, collected: false },
+                    { x: 750, y: 300, collected: false },
+                    { x: 1500, y: 450, collected: false }
+                ],
+                enemies: [
+                    { x: 200, y: 460, width: 30, height: 30, type: 'goblin', vx: 1, range: 100 },
+                    { x: 800, y: 310, width: 30, height: 30, type: 'goblin', vx: -1, range: 100 },
+                    { x: 1000, y: 460, width: 30, height: 30, type: 'bat', vx: 2, vy: 0, range: 150 }
+                ],
+                hazards: [],
+                exit: { x: 1600, y: 400, width: 50, height: 100 }
+            },
+            {
+                // Level 2 - Lava and Spikes
+                platforms: [
+                    { x: 0, y: 500, width: 200, height: 100 },
+                    { x: 250, y: 400, width: 100, height: 200 },
+                    { x: 400, y: 350, width: 80, height: 250 },
+                    { x: 530, y: 300, width: 100, height: 300 },
+                    { x: 680, y: 450, width: 120, height: 150 },
+                    { x: 850, y: 350, width: 100, height: 250 },
+                    { x: 1000, y: 400, width: 150, height: 200 },
+                    { x: 1200, y: 500, width: 200, height: 100 },
+                    { x: 1450, y: 450, width: 150, height: 150 }
+                ],
+                crystals: [
+                    { x: 280, y: 350, collected: false },
+                    { x: 700, y: 400, collected: false },
+                    { x: 1250, y: 450, collected: false }
+                ],
+                enemies: [
+                    { x: 300, y: 360, width: 30, height: 30, type: 'bat', vx: 3, vy: 0, range: 200 },
+                    { x: 900, y: 310, width: 40, height: 50, type: 'knight', vx: 1.5, range: 100 },
+                    { x: 1100, y: 360, width: 30, height: 30, type: 'goblin', vx: -1, range: 80 }
+                ],
+                hazards: [
+                    { x: 350, y: 580, width: 150, height: 20, type: 'spikes' },
+                    { x: 750, y: 580, width: 100, height: 20, type: 'spikes' },
+                    { x: 1050, y: 580, width: 150, height: 20, type: 'lava' }
+                ],
+                exit: { x: 1550, y: 400, width: 50, height: 100 }
+            },
+            {
+                // Level 3 - Moving Platforms
+                platforms: [
+                    { x: 0, y: 500, width: 200, height: 100 },
+                    { x: 250, y: 450, width: 100, height: 150, moving: true, vx: 2, range: 100, initialX: 250 },
+                    { x: 450, y: 400, width: 80, height: 200 },
+                    { x: 580, y: 350, width: 100, height: 250, moving: true, vx: -1.5, range: 80, initialX: 580 },
+                    { x: 750, y: 300, width: 100, height: 300 },
+                    { x: 900, y: 400, width: 100, height: 200, moving: true, vx: 2.5, range: 120, initialX: 900 },
+                    { x: 1100, y: 450, width: 150, height: 150 },
+                    { x: 1300, y: 350, width: 100, height: 250 },
+                    { x: 1450, y: 500, width: 200, height: 100 }
+                ],
+                crystals: [
+                    { x: 300, y: 400, collected: false },
+                    { x: 800, y: 250, collected: false },
+                    { x: 1350, y: 300, collected: false }
+                ],
+                enemies: [
+                    { x: 500, y: 360, width: 50, height: 60, type: 'golem', vx: 0.8, range: 60 },
+                    { x: 950, y: 360, width: 40, height: 50, type: 'knight', vx: -1.8, range: 100 },
+                    { x: 1200, y: 410, width: 30, height: 30, type: 'bat', vx: 4, vy: 0, range: 250 }
+                ],
+                hazards: [
+                    { x: 400, y: 580, width: 100, height: 20, type: 'spikes' },
+                    { x: 700, y: 580, width: 200, height: 20, type: 'lava' },
+                    { x: 1050, y: 580, width: 100, height: 20, type: 'spikes' }
+                ],
+                exit: { x: 1600, y: 400, width: 50, height: 100 }
+            }
+        ];
+
+        let currentLevelData = null;
+
+        // Particle system for effects
+        const particles = [];
+
+        class Particle {
+            constructor(x, y, vx, vy, color, life) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.life = life;
+                this.maxLife = life;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2;
+                this.life--;
+            }
+
+            draw() {
+                const alpha = this.life / this.maxLife;
+                ctx.fillStyle = this.color.replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+                ctx.fillRect(this.x - camera.x, this.y - camera.y, 4, 4);
+            }
+        }
+
+        function createParticles(x, y, count, color) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count;
+                const speed = Math.random() * 3 + 2;
+                particles.push(new Particle(
+                    x, y,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed - 2,
+                    color,
+                    30
+                ));
+            }
+        }
+
+        function updatePlayer() {
+            // Input
+            if (keys['ArrowLeft']) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (keys['ArrowRight']) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx *= 0.8;
+            }
+
+            if (keys[' '] && player.grounded) {
+                player.vy = -player.jumpPower;
+                player.grounded = false;
+                createParticles(player.x + player.width/2, player.y + player.height, 5, 'rgb(255, 255, 100)');
+            }
+
+            // Gravity
+            player.vy += 0.5;
+            if (player.vy > 15) player.vy = 15;
+
+            // Update position
+            player.x += player.vx;
+            player.y += player.vy;
+
+            // Check platform collisions
+            player.grounded = false;
+            currentLevelData.platforms.forEach(platform => {
+                if (checkCollision(player, platform)) {
+                    // Top collision (landing)
+                    if (player.vy > 0 && player.y < platform.y) {
+                        player.y = platform.y - player.height;
+                        player.vy = 0;
+                        player.grounded = true;
+                        
+                        // Move with moving platform
+                        if (platform.moving) {
+                            player.x += platform.vx;
+                        }
+                    }
+                    // Bottom collision
+                    else if (player.vy < 0 && player.y > platform.y) {
+                        player.y = platform.y + platform.height;
+                        player.vy = 0;
+                    }
+                    // Side collisions
+                    else if (player.vx > 0) {
+                        player.x = platform.x - player.width;
+                    } else if (player.vx < 0) {
+                        player.x = platform.x + platform.width;
+                    }
+                }
+            });
+
+            // Update invulnerability
+            if (player.invulnerable) {
+                player.invulnerableTime--;
+                if (player.invulnerableTime <= 0) {
+                    player.invulnerable = false;
+                }
+            }
+
+            // Keep player in bounds
+            if (player.x < 0) player.x = 0;
+            if (player.x > 1800 - player.width) player.x = 1800 - player.width;
+
+            // Check if fallen off the world
+            if (player.y > 600) {
+                takeDamage();
+                player.x = 100;
+                player.y = 400;
+                player.vy = 0;
+            }
+        }
+
+        function updateEnemies() {
+            currentLevelData.enemies.forEach(enemy => {
+                // Update enemy position
+                enemy.x += enemy.vx;
+                
+                // Patrol behavior
+                if (enemy.type === 'goblin' || enemy.type === 'knight' || enemy.type === 'golem') {
+                    if (Math.abs(enemy.x - (enemy.startX || enemy.x)) > enemy.range) {
+                        enemy.vx = -enemy.vx;
+                        enemy.startX = enemy.x;
+                    }
+                } else if (enemy.type === 'bat') {
+                    enemy.y += Math.sin(Date.now() * 0.003) * 2;
+                    if (Math.abs(enemy.x - (enemy.startX || enemy.x)) > enemy.range) {
+                        enemy.vx = -enemy.vx;
+                        enemy.startX = enemy.x;
+                    }
+                }
+
+                // Check collision with player
+                if (!player.invulnerable && checkCollision(player, enemy)) {
+                    takeDamage();
+                    player.vx = (player.x - enemy.x) > 0 ? 10 : -10;
+                    player.vy = -8;
+                    player.grounded = false;
+                }
+            });
+        }
+
+        function updateHazards() {
+            currentLevelData.hazards.forEach(hazard => {
+                if (!player.invulnerable && checkCollision(player, hazard)) {
+                    takeDamage();
+                    player.x = 100;
+                    player.y = 400;
+                    player.vy = 0;
+                }
+            });
+        }
+
+        function updateCrystals() {
+            currentLevelData.crystals.forEach(crystal => {
+                if (!crystal.collected && checkCollision(player, {
+                    x: crystal.x - 15,
+                    y: crystal.y - 15,
+                    width: 30,
+                    height: 30
+                })) {
+                    crystal.collected = true;
+                    crystals++;
+                    createParticles(crystal.x, crystal.y, 10, 'rgb(100, 200, 255)');
+                    updateHUD();
+                    
+                    // Check level completion
+                    if (crystals >= 3) {
+                        if (currentLevel < levels.length) {
+                            nextLevel();
+                        } else {
+                            winGame();
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateMovingPlatforms() {
+            currentLevelData.platforms.forEach(platform => {
+                if (platform.moving) {
+                    platform.x += platform.vx;
+                    if (Math.abs(platform.x - platform.initialX) > platform.range) {
+                        platform.vx = -platform.vx;
+                    }
+                }
+            });
+        }
+
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        function takeDamage() {
+            if (!player.invulnerable) {
+                health--;
+                player.invulnerable = true;
+                player.invulnerableTime = 60;
+                createParticles(player.x + player.width/2, player.y + player.height/2, 15, 'rgb(255, 100, 100)');
+                updateHUD();
+                
+                if (health <= 0) {
+                    loseGame();
+                }
+            }
+        }
+
+        function updateCamera() {
+            const targetX = player.x - canvas.width / 2;
+            camera.x += (targetX - camera.x) * 0.1;
+            camera.x = Math.max(0, Math.min(camera.x, 1800 - canvas.width));
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            
+            // Flash when invulnerable
+            if (player.invulnerable && Math.floor(player.invulnerableTime / 5) % 2 === 0) {
+                ctx.globalAlpha = 0.5;
+            }
+            
+            // Draw body
+            ctx.fillStyle = '#4a90e2';
+            ctx.fillRect(player.x - camera.x, player.y - camera.y, player.width, player.height * 0.7);
+            
+            // Draw head
+            ctx.fillStyle = '#fdbcb4';
+            ctx.fillRect(player.x - camera.x + 5, player.y - camera.y - 5, player.width - 10, 15);
+            
+            // Draw eyes
+            ctx.fillStyle = '#000';
+            if (player.facing > 0) {
+                ctx.fillRect(player.x - camera.x + 18, player.y - camera.y, 4, 4);
+            } else {
+                ctx.fillRect(player.x - camera.x + 8, player.y - camera.y, 4, 4);
+            }
+            
+            ctx.restore();
+        }
+
+        function drawPlatforms() {
+            currentLevelData.platforms.forEach(platform => {
+                // Platform shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(platform.x - camera.x + 5, platform.y - camera.y + 5, platform.width, platform.height);
+                
+                // Platform
+                const gradient = ctx.createLinearGradient(
+                    platform.x - camera.x, platform.y - camera.y,
+                    platform.x - camera.x, platform.y - camera.y + platform.height
+                );
+                gradient.addColorStop(0, platform.moving ? '#8b4513' : '#654321');
+                gradient.addColorStop(1, platform.moving ? '#a0522d' : '#8b4513');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(platform.x - camera.x, platform.y - camera.y, platform.width, platform.height);
+                
+                // Platform edge highlight
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(platform.x - camera.x, platform.y - camera.y, platform.width, platform.height);
+            });
+        }
+
+        function drawEnemies() {
+            currentLevelData.enemies.forEach(enemy => {
+                ctx.save();
+                
+                // Enemy shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(enemy.x - camera.x + 3, enemy.y - camera.y + 3, enemy.width, enemy.height);
+                
+                // Enemy body based on type
+                switch(enemy.type) {
+                    case 'goblin':
+                        ctx.fillStyle = '#2ecc71';
+                        break;
+                    case 'bat':
+                        ctx.fillStyle = '#9b59b6';
+                        break;
+                    case 'knight':
+                        ctx.fillStyle = '#95a5a6';
+                        break;
+                    case 'golem':
+                        ctx.fillStyle = '#7f8c8d';
+                        break;
+                }
+                
+                ctx.fillRect(enemy.x - camera.x, enemy.y - camera.y, enemy.width, enemy.height);
+                
+                // Enemy eyes
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(enemy.x - camera.x + 5, enemy.y - camera.y + 5, 4, 4);
+                ctx.fillRect(enemy.x - camera.x + enemy.width - 9, enemy.y - camera.y + 5, 4, 4);
+                
+                ctx.restore();
+            });
+        }
+
+        function drawCrystals() {
+            currentLevelData.crystals.forEach(crystal => {
+                if (!crystal.collected) {
+                    ctx.save();
+                    ctx.translate(crystal.x - camera.x, crystal.y - camera.y);
+                    ctx.rotate(Date.now() * 0.002);
+                    
+                    // Crystal glow
+                    const glowGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 20);
+                    glowGradient.addColorStop(0, 'rgba(100, 200, 255, 0.8)');
+                    glowGradient.addColorStop(1, 'rgba(100, 200, 255, 0)');
+                    ctx.fillStyle = glowGradient;
+                    ctx.fillRect(-20, -20, 40, 40);
+                    
+                    // Crystal body
+                    ctx.fillStyle = '#00bfff';
+                    ctx.beginPath();
+                    ctx.moveTo(0, -15);
+                    ctx.lineTo(10, 0);
+                    ctx.lineTo(0, 15);
+                    ctx.lineTo(-10, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    // Crystal highlight
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    ctx.restore();
+                }
+            });
+        }
+
+        function drawHazards() {
+            currentLevelData.hazards.forEach(hazard => {
+                ctx.save();
+                
+                if (hazard.type === 'spikes') {
+                    // Draw spikes
+                    ctx.fillStyle = '#666';
+                    for (let i = 0; i < hazard.width; i += 10) {
+                        ctx.beginPath();
+                        ctx.moveTo(hazard.x + i - camera.x, hazard.y + hazard.height - camera.y);
+                        ctx.lineTo(hazard.x + i + 5 - camera.x, hazard.y - camera.y);
+                        ctx.lineTo(hazard.x + i + 10 - camera.x, hazard.y + hazard.height - camera.y);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                } else if (hazard.type === 'lava') {
+                    // Animated lava
+                    const lavaGradient = ctx.createLinearGradient(
+                        hazard.x - camera.x, hazard.y - camera.y,
+                        hazard.x - camera.x, hazard.y + hazard.height - camera.y
+                    );
+                    lavaGradient.addColorStop(0, '#ff6b35');
+                    lavaGradient.addColorStop(0.5, '#ff4500');
+                    lavaGradient.addColorStop(1, '#8b0000');
+                    ctx.fillStyle = lavaGradient;
+                    ctx.fillRect(hazard.x - camera.x, hazard.y - camera.y, hazard.width, hazard.height);
+                    
+                    // Lava bubbles
+                    ctx.fillStyle = '#ffa500';
+                    for (let i = 0; i < 3; i++) {
+                        const bubbleX = hazard.x + (hazard.width / 3) * i + Math.sin(Date.now() * 0.002 + i) * 10;
+                        const bubbleY = hazard.y + Math.sin(Date.now() * 0.003 + i) * 5;
+                        ctx.beginPath();
+                        ctx.arc(bubbleX - camera.x, bubbleY - camera.y, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                
+                ctx.restore();
+            });
+        }
+
+        function drawExit() {
+            const exit = currentLevelData.exit;
+            if (crystals >= 3) {
+                // Glowing exit portal
+                ctx.save();
+                const portalGradient = ctx.createRadialGradient(
+                    exit.x + exit.width/2 - camera.x,
+                    exit.y + exit.height/2 - camera.y,
+                    0,
+                    exit.x + exit.width/2 - camera.x,
+                    exit.y + exit.height/2 - camera.y,
+                    40
+                );
+                portalGradient.addColorStop(0, 'rgba(255, 215, 0, 0.8)');
+                portalGradient.addColorStop(0.5, 'rgba(255, 165, 0, 0.5)');
+                portalGradient.addColorStop(1, 'rgba(255, 140, 0, 0)');
+                ctx.fillStyle = portalGradient;
+                ctx.fillRect(exit.x - 40 - camera.x, exit.y - 40 - camera.y, exit.width + 80, exit.height + 80);
+                
+                // Portal frame
+                ctx.strokeStyle = '#ffd700';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(exit.x - camera.x, exit.y - camera.y, exit.width, exit.height);
+                
+                // "EXIT" text
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('EXIT', exit.x + exit.width/2 - camera.x, exit.y + exit.height/2 - camera.y);
+                ctx.restore();
+            }
+        }
+
+        function drawBackground() {
+            // Sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(0.7, '#98D8E8');
+            gradient.addColorStop(1, '#B0E0E6');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Clouds
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            for (let i = 0; i < 5; i++) {
+                const cloudX = (i * 200 - camera.x * 0.3) % (canvas.width + 100);
+                const cloudY = 50 + i * 30;
+                ctx.beginPath();
+                ctx.arc(cloudX, cloudY, 25, 0, Math.PI * 2);
+                ctx.arc(cloudX + 25, cloudY, 35, 0, Math.PI * 2);
+                ctx.arc(cloudX + 50, cloudY, 25, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Distant mountains
+            ctx.fillStyle = 'rgba(150, 150, 150, 0.3)';
+            ctx.beginPath();
+            ctx.moveTo(0, 400);
+            for (let i = 0; i < 10; i++) {
+                const peakX = i * 200 - camera.x * 0.5;
+                const peakY = 300 + Math.sin(i) * 50;
+                ctx.lineTo(peakX, peakY);
+            }
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function updateHUD() {
+            document.getElementById('levelDisplay').textContent = currentLevel;
+            document.getElementById('crystalDisplay').textContent = crystals;
+            document.getElementById('healthBar').style.width = `${(health / maxHealth) * 100}%`;
+        }
+
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw background
+            drawBackground();
+            
+            // Update game objects
+            updatePlayer();
+            updateEnemies();
+            updateHazards();
+            updateCrystals();
+            updateMovingPlatforms();
+            updateCamera();
+            
+            // Update particles
+            particles.forEach((particle, index) => {
+                particle.update();
+                if (particle.life <= 0) {
+                    particles.splice(index, 1);
+                }
+            });
+            
+            // Draw game objects
+            drawPlatforms();
+            drawHazards();
+            drawCrystals();
+            drawExit();
+            drawEnemies();
+            drawPlayer();
+            
+            // Draw particles
+            particles.forEach(particle => particle.draw());
+            
+            // Check exit collision
+            if (crystals >= 3 && checkCollision(player, currentLevelData.exit)) {
+                if (currentLevel < levels.length) {
+                    nextLevel();
+                } else {
+                    winGame();
+                }
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            gameState = 'playing';
+            currentLevel = 1;
+            crystals = 0;
+            health = maxHealth;
+            player.x = 100;
+            player.y = 400;
+            player.vx = 0;
+            player.vy = 0;
+            loadLevel(currentLevel);
+            updateHUD();
+            gameLoop();
+        }
+
+        function loadLevel(levelNum) {
+            currentLevelData = JSON.parse(JSON.stringify(levels[levelNum - 1]));
+            
+            // Set enemy start positions
+            currentLevelData.enemies.forEach(enemy => {
+                enemy.startX = enemy.x;
+            });
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            crystals = 0;
+            player.x = 100;
+            player.y = 400;
+            player.vx = 0;
+            player.vy = 0;
+            loadLevel(currentLevel);
+            updateHUD();
+        }
+
+        function winGame() {
+            gameState = 'win';
+            document.getElementById('winScreen').classList.remove('hidden');
+        }
+
+        function loseGame() {
+            gameState = 'lose';
+            document.getElementById('loseScreen').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            document.getElementById('winScreen').classList.add('hidden');
+            document.getElementById('loseScreen').classList.add('hidden');
+            startGame();
+        }
+
+        // Initialize
+        window.onload = () => {
+            // Preload is done, game is ready
+        };
+    </script>
+</body>
+</html>
